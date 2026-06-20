@@ -2,6 +2,7 @@ import argparse
 import json
 import os
 import sys
+import subprocess
 
 from openai import OpenAI
 
@@ -47,6 +48,23 @@ TOOLS = [
             },
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "Bash",
+            "description": "Execute a shell command",
+            "parameters": {
+                "type": "object",
+                "required": ["command"],
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "The command to execute",
+                    }
+                },
+            },
+        },
+    },
 ]
 
 
@@ -66,6 +84,18 @@ def execute_tool(call):
         with open(path, "w") as f:
             f.write(content)
         return f"Wrote {len(content)} bytes to {path}"
+    
+    if name == "Bash":
+        proc = subprocess.run(
+            call_args["command"],
+            shell=True,
+            capture_output=True,
+            text=True,
+        )
+        output = proc.stdout + proc.stderr
+        if proc.returncode != 0:
+            output += f"\n[exit code {proc.returncode}]"
+        return output or "(command succeeded with no output)"
 
     return f"Unknown tool: {name}"
 
