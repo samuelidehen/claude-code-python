@@ -1,6 +1,27 @@
 import argparse
 import os
 import sys
+import json
+import urllib.request
+
+body = json.dumps({
+    "model": MODEL,
+    "messages": [{"role": "user", "content": args.prompt}],
+    "tools": TOOLS,
+}).encode()
+
+req = urllib.request.Request(
+    API_URL,
+    data=body,
+    headers={
+        "Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}",
+        "Content-Type": "application/json",
+    },
+    method="POST",
+)
+
+with urllib.request.urlopen(req) as r:
+    data = json.loads(r.read())
 
 from openai import OpenAI
 
@@ -12,6 +33,32 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("-p", required=True)
     args = p.parse_args()
+    resp = requests.post(
+        API_URL,
+        headers={
+            "Authorization": f"Bearer {os.environ['OPENROUTER_API_KEY']}",
+            "Content-Type": "application/json",
+        },
+        json={
+            "model": MODEL,
+            "messages": [{"role": "user", "content": args.prompt}],
+            "tools": TOOLS,
+        },
+    )
+    data = resp.json()
+
+    message = data["choices"][0]["message"]
+    tool_calls = message.get("tool_calls")
+
+    if tool_calls:
+        call = tool_calls[0]
+        name = call["function"]["name"]
+        call_args = json.loads(call["function"]["arguments"])
+        if name == "Read":
+            with open(call_args["file_path"], "r") as f:
+                sys.stdout.write(f.read())
+    else:
+        sys.stdout.write(message["content"] or "")
 
     if not API_KEY:
         raise RuntimeError("OPENROUTER_API_KEY is not set")
@@ -23,21 +70,21 @@ def main():
         messages=[{"role": "user", "content": args.p}],
         tools=[
             {
-            "type": "function",
-            "function": {
-                "name": "Read",
-                "description": "Read and return the contents of a file",
-                "parameters": {
+        "type": "function",
+        "function": {
+            "name": "Read",
+            "description": "Read the contents of a file from the local filesystem.",
+            "parameters": {
                 "type": "object",
                 "properties": {
                     "file_path": {
-                    "type": "string",
-                    "description": "The path to the file to read"
+                        "type": "string",
+                        "description": "The absolute or relative path to the file to read.",
                     }
                 },
-                "required": ["file_path"]
-                }
-            }
+                "required": ["file_path"],
+                          },
+                     },
             }
         ]
      )
