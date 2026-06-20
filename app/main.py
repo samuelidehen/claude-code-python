@@ -25,7 +25,28 @@ TOOLS = [
                 "required": ["file_path"],
             },
         },
-    }
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "Write",
+            "description": "Write content to a file",
+            "parameters": {
+                "type": "object",
+                "required": ["file_path", "content"],
+                "properties": {
+                    "file_path": {
+                        "type": "string",
+                        "description": "The path of the file to write to",
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "The content to write to the file",
+                    },
+                },
+            },
+        },
+    },
 ]
 
 
@@ -35,6 +56,17 @@ def execute_tool(call):
     if name == "Read":
         with open(call_args["file_path"]) as f:
             return f.read()
+    
+    if name == "Write":
+        path = call_args["file_path"]
+        content = call_args["content"]
+        parent = os.path.dirname(path)
+        if parent:
+            os.makedirs(parent, exist_ok=True)
+        with open(path, "w") as f:
+            f.write(content)
+        return f"Wrote {len(content)} bytes to {path}"
+
     return f"Unknown tool: {name}"
 
 
